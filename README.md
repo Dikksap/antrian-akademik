@@ -1,6 +1,7 @@
 # Sistem Informasi Manajemen Antrian Layanan Akademik
 
-Next.js (App Router) + Supabase, dengan notifikasi WhatsApp dan Telegram.
+Next.js (App Router) + Prisma + Better Auth di atas PostgreSQL (Supabase hanya sebagai tempat
+database), dengan notifikasi WhatsApp dan Telegram.
 
 ## Fitur
 | Peran | Halaman | Fungsi |
@@ -16,33 +17,36 @@ Notifikasi dikirim saat: nomor diambil, giliran mendekat, dipanggil, dilewati, d
 Perubahan antrian dan pencatatan pesan (tabel `notifications`) terjadi dalam satu transaksi
 (pola *outbox*). Setelah respons dikirim, server memproses pesan tersebut. Kegagalan sementara
 dicoba ulang maksimal 3 kali; pesan berumur lebih dari 30 menit tidak dikirim.
-Pembaruan layar memakai Supabase Realtime (tabel `board_signal`) dengan polling 30 detik sebagai cadangan.
+Layar diperbarui dengan polling 5 detik selama tab terlihat.
 
 ## Menjalankan
-1. Buat proyek di Supabase, lalu jalankan `supabase/migrations/0001_init.sql` di SQL Editor.
+1. Buat proyek di Supabase (atau PostgreSQL lain).
 2. Salin `.env.example` menjadi `.env.local` dan isi.
-3. `npm install && npm run dev`
-4. Di Supabase > Authentication > URL Configuration, isi Site URL dan Redirect URL
-   `http://localhost:3000/auth/callback`.
+3. `npm install`, lalu `npm run db:migrate && npm run db:seed` (tabel dibuat di skema `antrian`).
+4. `npm run dev`
 5. Daftar satu akun, lalu jadikan admin lewat SQL Editor:
    ```sql
-   update public.profiles set role = 'admin'
-   where id = (select id from auth.users where email = 'email-anda@contoh.id');
+   update antrian."user" set role = 'admin' where email = 'email-anda@contoh.id';
    ```
+
+**Keamanan:** jangan tambahkan skema `antrian` ke *Exposed schemas* di Supabase (Data API). Tabel di
+dalamnya memuat hash kata sandi dan data pribadi, dan tidak memakai RLS. Hak akses diperiksa di
+aplikasi (`requireRole` dan `src/lib/queue/`).
+
+## Mengubah skema database
+Ubah `prisma/schema.prisma`, lalu `npx prisma migrate dev --name nama-perubahan` terhadap database
+pengembangan (bukan produksi). Indeks unik parsial dan batasan `CHECK` ditulis manual di migrasi awal.
 
 ## Deploy ke Vercel
 1. Unggah folder ini ke repositori GitHub, lalu impor di Vercel.
 2. Isi semua variabel dari `.env.example` di Settings > Environment Variables.
-   `NEXT_PUBLIC_APP_URL` = alamat produksi.
-3. Tambahkan alamat produksi `/auth/callback` pada Redirect URL Supabase.
+   `NEXT_PUBLIC_APP_URL` dan `BETTER_AUTH_URL` = alamat produksi.
+3. Jalankan migrasi ke database produksi dari komputer Anda: `npm run db:migrate && npm run db:seed`.
 4. **Telegram:** isi `.env.local` dengan token, webhook secret, dan URL produksi, lalu
    `npm run telegram:webhook`.
 5. **Percobaan ulang:** jalankan `supabase/optional_pg_cron.sql`. Vercel Hobby hanya mengizinkan
    cron harian, sehingga penjadwalan per menit dilakukan dari Supabase. Tanpa ini, pesan yang gagal
    baru dicoba lagi saat ada aktivitas antrian berikutnya.
-
-Konfirmasi email bawaan Supabase sangat dibatasi kuotanya. Untuk uji coba dengan banyak
-mahasiswa, pasang SMTP sendiri atau nonaktifkan konfirmasi email.
 
 ## Memilih penyedia WhatsApp
 - **console**: hanya menulis log (pengembangan).
@@ -54,7 +58,7 @@ mahasiswa, pasang SMTP sendiri atau nonaktifkan konfirmasi email.
 ## Pengujian
 ```bash
 npm test          # logika: nomor telepon, pesan, respons penyedia, statistik, CSV
-npm run test:db   # migrasi, hak akses (RLS), alur antrian, konkurensi; butuh PostgreSQL lokal
+npm run test:db   # migrasi, hak akses, alur antrian, konkurensi; butuh Docker
 npm run typecheck
 npm run build
 ```
@@ -62,6 +66,8 @@ npm run build
 ## Batasan yang diketahui
 - Estimasi waktu bersifat heuristik: (antrian di depan + sedang dilayani) × rata-rata durasi
   layanan ÷ jumlah loket yang sedang melayani layanan itu. Akurasinya belum divalidasi.
-- Belum ada reset kata sandi mandiri dan pembatasan laju (*rate limit*) di tingkat aplikasi.
+- Belum ada konfirmasi email maupun reset kata sandi mandiri.
+- Belum ada pembatasan percobaan masuk/daftar (*rate limit*). Pembatas bawaan Better Auth tidak
+  berlaku untuk server action.
 - Status "terkirim" berarti pesan diterima penyedia, belum tentu dibaca atau sampai di ponsel.
 - Dalam kasus jarang (server mati di antara pengiriman dan pencatatan status), pesan bisa terkirim dua kali.

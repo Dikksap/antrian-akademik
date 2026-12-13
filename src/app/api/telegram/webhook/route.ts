@@ -1,5 +1,5 @@
 import { sendTelegram } from "@/lib/notifications/providers";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { linkTelegram } from "@/lib/queue/accounts";
 
 type Update = { message?: { text?: string; chat: { id: number; type: string } } };
 
@@ -15,12 +15,14 @@ export async function POST(request: Request) {
   const token = msg.text.match(/^\/start\s+([a-f0-9]{32})$/)?.[1];
   let reply = "Untuk menghubungkan akun, buka menu Pengaturan di aplikasi antrian.";
   if (token) {
-    const { data, error } = await createAdminClient().rpc("link_telegram", {
-      p_token: token,
-      p_chat_id: msg.chat.id,
-    });
-    if (error) return new Response("Database error", { status: 500 }); // Telegram mencoba lagi
-    reply = data
+    let linked: boolean;
+    try {
+      linked = await linkTelegram(token, msg.chat.id);
+    } catch (e) {
+      console.error("Taut Telegram gagal:", e);
+      return new Response("Database error", { status: 500 }); // Telegram mencoba lagi
+    }
+    reply = linked
       ? "Akun berhasil dihubungkan. Notifikasi antrian akan dikirim ke sini."
       : "Tautan tidak berlaku atau kedaluwarsa. Buat tautan baru di menu Pengaturan.";
   }

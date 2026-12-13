@@ -13,19 +13,19 @@ export default async function Pengaturan({ searchParams }: { searchParams: Searc
       <Flash params={await searchParams} />
       <h1>Pengaturan Notifikasi</h1>
       <form action={saveSettings} className="card max-w-md space-y-3">
-        <label className="block text-sm">Nama lengkap<input name="full_name" defaultValue={profile.full_name} required /></label>
+        <label className="block text-sm">Nama lengkap<input name="full_name" defaultValue={profile.name} required /></label>
         <label className="block text-sm">Nomor WhatsApp<input name="phone" defaultValue={profile.phone ?? ""} inputMode="tel" /></label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="notify_whatsapp" defaultChecked={profile.notify_whatsapp} /> Kirim lewat WhatsApp
+          <input type="checkbox" name="notify_whatsapp" defaultChecked={profile.notifyWhatsapp} /> Kirim lewat WhatsApp
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="notify_telegram" defaultChecked={profile.notify_telegram} /> Kirim lewat Telegram
+          <input type="checkbox" name="notify_telegram" defaultChecked={profile.notifyTelegram} /> Kirim lewat Telegram
         </label>
         <SubmitButton className="btn">Simpan</SubmitButton>
       </form>
 
       <h2>Telegram</h2>
-      {profile.telegram_chat_id ? (
+      {profile.telegramChatId ? (
         <form action={disconnectTelegram} className="card max-w-md">
           <p className="mb-3 text-sm">Akun Telegram sudah terhubung.</p>
           <SubmitButton className="btn-alt">Putuskan</SubmitButton>

@@ -1,20 +1,20 @@
 import { LiveRefresh } from "@/components/live-refresh";
-import { createClient } from "@/lib/supabase/server";
+import { publicBoard } from "@/lib/queue/tickets";
 
 export const dynamic = "force-dynamic";
 
-type Row = { service_id: number; service_name: string; waiting: number; current_code: string | null; counter_name: string | null };
-
 export default async function Display() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("public_board");
+  const rows = await publicBoard().catch((e) => {
+    console.error("Papan antrian gagal dimuat:", e);
+    return null;
+  });
   return (
     <>
       <LiveRefresh />
       <h1 className="text-center">Antrian Layanan Akademik</h1>
-      {error && <p role="alert">Data antrian tidak dapat dimuat.</p>}
+      {!rows && <p role="alert">Data antrian tidak dapat dimuat.</p>}
       <div className="grid gap-4 sm:grid-cols-2">
-        {(data as Row[] | null)?.map((r) => (
+        {rows?.map((r) => (
           <section key={r.service_id} className="card text-center">
             <p className="font-medium">{r.service_name}</p>
             <p className="my-2 text-6xl font-bold">{r.current_code ?? "—"}</p>

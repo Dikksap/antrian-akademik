@@ -2,16 +2,23 @@ import Form from "next/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Nav, STATUS_LABEL, type Search } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
+import { userMessage } from "@/lib/queue/common";
+import { reportTickets } from "@/lib/queue/tickets";
 import { dateRange, stats, type ReportRow } from "@/lib/report";
 
 const fmt = (n: number | null) => (n === null ? "—" : n.toFixed(1));
 
 export default async function Laporan({ searchParams }: { searchParams: Search }) {
-  const { supabase, profile } = await requireRole("petugas", "admin");
+  const { profile } = await requireRole("petugas", "admin");
   const params = await searchParams;
   const { from, to } = dateRange(params.dari, params.sampai);
-  const { data, error } = await supabase.rpc("report_tickets", { p_from: from, p_to: to });
-  const rows = (data ?? []) as ReportRow[];
+  let rows: ReportRow[] = [];
+  let error: string | null = null;
+  try {
+    rows = await reportTickets(profile.id, from, to);
+  } catch (e) {
+    error = userMessage(e);
+  }
   const services = [...new Set(rows.map((r) => r.service_name))];
 
   return (
@@ -24,8 +31,7 @@ export default async function Laporan({ searchParams }: { searchParams: Search }
         <SubmitButton className="btn">Tampilkan</SubmitButton>
         <a className="btn-alt text-center" href={`/admin/laporan/csv?dari=${from}&sampai=${to}`}>Unduh CSV</a>
       </Form>
-      {error && <p role="alert" className="flash mt-3 bg-red-50 text-red-800">{error.message}</p>}
-      {rows.length >= 1000 && <p className="flash mt-3 bg-amber-50">Hasil dibatasi 1000 baris; persempit rentang tanggal.</p>}
+      {error && <p role="alert" className="flash mt-3 bg-red-50 text-red-800">{error}</p>}
 
       <h2>Ringkasan per layanan (menit)</h2>
       <table className="w-full text-sm">

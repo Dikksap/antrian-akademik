@@ -1,0 +1,210 @@
+// Indeks unik parsial dan batasan CHECK tidak dapat ditulis di sini; keduanya ada di
+// migrasi awal (prisma/migrations). Jangan dihapus saat membuat migrasi baru.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Sengaja bukan `public`: skema itu dibuka Supabase lewat Data API.
+  schemas  = ["antrian"]
+}
+
+enum Role {
+  mahasiswa
+  petugas
+  admin
+
+  @@map("user_role")
+  @@schema("antrian")
+}
+
+enum TicketStatus {
+  waiting
+  called
+  serving
+  done
+  skipped
+  cancelled
+
+  @@map("ticket_status")
+  @@schema("antrian")
+}
+
+// ───────────── Autentikasi (Better Auth) ─────────────
+
+model User {
+  id             String   @id
+  name           String
+  email          String   @unique
+  emailVerified  Boolean  @default(false) @map("email_verified")
+  image          String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  nim            String?  @unique
+  role           Role     @default(mahasiswa)
+  phone          String?
+  telegramChatId BigInt?  @unique @map("telegram_chat_id")
+  notifyWhatsapp Boolean  @default(false) @map("notify_whatsapp")
+  notifyTelegram Boolean  @default(true) @map("notify_telegram")
+
+  sessions      Session[]
+  accounts      Account[]
+  tickets       Ticket[]            @relation("owner")
+  served        Ticket[]            @relation("officer")
+  notifications Notification[]
+  linkTokens    TelegramLinkToken[]
+
+  @@map("user")
+  @@schema("antrian")
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+  @@schema("antrian")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+  @@schema("antrian")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verification")
+  @@schema("antrian")
+}
+
+// ───────────── Antrian ─────────────
+
+model Service {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique
+  name       String
+  avgMinutes Int      @default(10) @map("avg_minutes")
+  dailyQuota Int?     @map("daily_quota")
+  isActive   Boolean  @default(true) @map("is_active")
+  tickets    Ticket[]
+
+  @@map("services")
+  @@schema("antrian")
+}
+
+model Counter {
+  id       Int      @id @default(autoincrement())
+  name     String   @unique
+  isActive Boolean  @default(true) @map("is_active")
+  tickets  Ticket[]
+
+  @@map("counters")
+  @@schema("antrian")
+}
+
+model Setting {
+  id            Int       @id @default(1)
+  nearThreshold Int       @default(3) @map("near_threshold")
+  openTime      DateTime? @map("open_time") @db.Time(6) // null = tanpa batasan jam (WIB)
+  closeTime     DateTime? @map("close_time") @db.Time(6)
+
+  @@map("settings")
+  @@schema("antrian")
+}
+
+model Ticket {
+  id           String       @id @default(uuid()) @db.Uuid
+  serviceId    Int          @map("service_id")
+  userId       String       @map("user_id")
+  serviceDate  DateTime     @map("service_date") @db.Date
+  seq          Int
+  code         String
+  status       TicketStatus @default(waiting)
+  counterId    Int?         @map("counter_id")
+  servedById   String?      @map("served_by")
+  nearNotified Boolean      @default(false) @map("near_notified")
+  callCount    Int          @default(0) @map("call_count")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  calledAt     DateTime?    @map("called_at") @db.Timestamptz(6)
+  startedAt    DateTime?    @map("started_at") @db.Timestamptz(6)
+  finishedAt   DateTime?    @map("finished_at") @db.Timestamptz(6)
+
+  service       Service        @relation(fields: [serviceId], references: [id])
+  counter       Counter?       @relation(fields: [counterId], references: [id])
+  user          User           @relation("owner", fields: [userId], references: [id], onDelete: Cascade)
+  servedBy      User?          @relation("officer", fields: [servedById], references: [id], onDelete: SetNull)
+  notifications Notification[]
+
+  @@unique([serviceId, serviceDate, seq])
+  @@index([serviceDate, serviceId, status, seq], map: "tickets_queue_idx")
+  @@map("tickets")
+  @@schema("antrian")
+}
+
+// Outbox notifikasi: ditulis dalam transaksi yang sama dengan perubahan antrian.
+model Notification {
+  id            Int       @id @default(autoincrement())
+  ticketId      String    @map("ticket_id") @db.Uuid
+  userId        String    @map("user_id")
+  channel       String
+  event         String
+  payload       Json
+  dedupeKey     String    @unique @map("dedupe_key")
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  lastError     String?   @map("last_error")
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  lockedAt      DateTime? @map("locked_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  sentAt        DateTime? @map("sent_at") @db.Timestamptz(6)
+  ticket        Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt], map: "notifications_pending_idx")
+  @@map("notifications")
+  @@schema("antrian")
+}
+
+model TelegramLinkToken {
+  token     String   @id
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("telegram_link_tokens")
+  @@schema("antrian")
+}

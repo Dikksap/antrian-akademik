@@ -1,33 +1,48 @@
 import "server-only";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "./supabase/server";
+import type { Role } from "../generated/prisma/client";
+import { db } from "./db";
 
-export type Role = "mahasiswa" | "petugas" | "admin";
-export type Profile = {
-  id: string;
-  full_name: string;
-  nim: string | null;
-  role: Role;
-  phone: string | null;
-  telegram_chat_id: number | null;
-  notify_whatsapp: boolean;
-  notify_telegram: boolean;
-};
+export const auth = betterAuth({
+  baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL,
+  database: prismaAdapter(db, { provider: "postgresql", transaction: true }),
+  emailAndPassword: { enabled: true, minPasswordLength: 8 },
+  user: {
+    additionalFields: {
+      nim: { type: "string", required: false },
+      phone: { type: "string", required: false },
+      notifyWhatsapp: { type: "boolean", required: false, defaultValue: false },
+      // Peran TIDAK pernah dibaca dari isian pendaftaran.
+      role: { type: "string", required: false, defaultValue: "mahasiswa", input: false },
+    },
+  },
+  plugins: [nextCookies()], // harus terakhir: menulis cookie sesi dari server action
+});
+
+export type { Role };
 
 export async function getSession() {
-  const supabase = await createClient();
-  // getClaims() memverifikasi JWT secara lokal (kunci asimetris, JWKS ter-cache);
-  // bila proyek masih memakai secret simetris, SDK otomatis kembali ke pemeriksaan server Auth.
-  const { data: auth } = await supabase.auth.getClaims();
-  const userId = auth?.claims?.sub;
-  if (!userId) return { supabase, profile: null };
-  const { data } = await supabase.from("profiles").select("*").eq("id", userId).single();
-  return { supabase, profile: data as Profile | null };
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return { profile: null };
+  const profile = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      id: true, name: true, nim: true, role: true, phone: true,
+      telegramChatId: true, notifyWhatsapp: true, notifyTelegram: true,
+    },
+  });
+  return { profile };
 }
 
+export type Profile = NonNullable<Awaited<ReturnType<typeof getSession>>["profile"]>;
+
 export async function requireRole(...roles: Role[]) {
-  const { supabase, profile } = await getSession();
+  const { profile } = await getSession();
   if (!profile) redirect("/login");
   if (roles.length && !roles.includes(profile.role)) redirect("/dashboard");
-  return { supabase, profile };
+  return { profile };
 }

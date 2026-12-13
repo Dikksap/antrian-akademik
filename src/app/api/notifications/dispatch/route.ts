@@ -11,4 +11,4 @@ async function handle(request: Request) {
 }
 
 export const GET = handle; // uji manual / penjadwal eksternal
-export const POST = handle; // Supabase pg_cron
+export const POST = handle; // penjadwal per menit (pg_cron)

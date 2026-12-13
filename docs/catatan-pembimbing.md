@@ -45,8 +45,8 @@ menuliskannya demikian di skripsi.
 
 ## 4. Pertanyaan untuk menguji kesiapan sidang
 
-1. Apa yang terjadi bila dua petugas menekan "Panggil berikutnya" bersamaan? (lihat `call_next`)
-2. Bagaimana nomor antrian dijamin unik? (lihat `take_ticket` dan uji konkurensi)
+1. Apa yang terjadi bila dua petugas menekan "Panggil berikutnya" bersamaan? (lihat `callNext`)
+2. Bagaimana nomor antrian dijamin unik? (lihat `takeTicket` dan uji konkurensi)
 3. Bila mahasiswa tidak menerima WhatsApp, bagaimana ia tahu gilirannya?
 4. Apa ukuran "real-time"? Berapa detik selisih antara `created_at` dan `sent_at`
    pada tabel `notifications`, dan berapa batas yang dianggap dapat diterima?
