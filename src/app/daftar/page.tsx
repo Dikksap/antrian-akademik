@@ -1,26 +1,57 @@
 import { SubmitButton } from "@/components/submit-button";
 import Link from "next/link";
 import { signUp } from "@/app/actions";
+import { AuthShell } from "@/components/auth-shell";
 import { Flash, type Search } from "@/components/ui";
 
 export default async function Daftar({ searchParams }: { searchParams: Search }) {
   return (
-    <div className="card mx-auto max-w-sm">
-      <h1>Daftar Mahasiswa</h1>
+    <AuthShell
+      title="Daftar mahasiswa"
+      subtitle="Satu akun untuk seluruh layanan akademik. Nomor WhatsApp dipakai untuk notifikasi antrian."
+      footer={
+        <>
+          Sudah punya akun?{" "}
+          <Link className="font-medium text-brand-700 hover:underline" href="/login">
+            Masuk
+          </Link>
+        </>
+      }
+    >
       <Flash params={await searchParams} />
-      <form action={signUp} className="space-y-3">
-        <label className="block text-sm">Nama lengkap<input name="full_name" required /></label>
-        <label className="block text-sm">NIM<input name="nim" required inputMode="numeric" /></label>
-        <label className="block text-sm">Nomor WhatsApp<input name="phone" required inputMode="tel" placeholder="08xxxxxxxxxx" /></label>
-        <label className="block text-sm">Email<input name="email" type="email" required /></label>
-        <label className="block text-sm">Kata sandi (min. 8)<input name="password" type="password" minLength={8} required /></label>
-        <label className="flex items-start gap-2 text-sm">
-          <input name="consent" type="checkbox" className="mt-1" />
-          Saya bersedia menerima notifikasi antrian melalui WhatsApp.
+      <form action={signUp} className="space-y-4">
+        <label className="field">
+          <span className="label">Nama lengkap</span>
+          <input name="full_name" required autoComplete="name" placeholder="Nama sesuai KTM" />
         </label>
+        <label className="field">
+          <span className="label">NIM</span>
+          <input name="nim" required inputMode="numeric" placeholder="Nomor induk mahasiswa" />
+        </label>
+        <label className="field">
+          <span className="label">Nomor WhatsApp</span>
+          <input name="phone" required inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" />
+          <span className="hint">Gunakan nomor aktif; notifikasi antrian dikirim ke nomor ini.</span>
+        </label>
+        <label className="field">
+          <span className="label">Email</span>
+          <input name="email" type="email" required autoComplete="email" placeholder="nama@umpri.ac.id" />
+        </label>
+        <label className="field">
+          <span className="label">Kata sandi</span>
+          <input name="password" type="password" minLength={8} required autoComplete="new-password" placeholder="••••••••" />
+          <span className="hint">Minimal 8 karakter.</span>
+        </label>
+
+        <label className="checkbox-row">
+          <input name="consent" type="checkbox" className="mt-0.5" />
+          <span>
+            Saya bersedia menerima notifikasi antrian melalui WhatsApp.
+          </span>
+        </label>
+
         <SubmitButton className="btn w-full">Daftar</SubmitButton>
       </form>
-      <p className="mt-3 text-sm">Sudah punya akun? <Link className="text-blue-700" href="/login">Masuk</Link></p>
-    </div>
+    </AuthShell>
   );
 }

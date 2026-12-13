@@ -1,19 +1,214 @@
 @import "tailwindcss";
 
+@theme {
+  /* Identitas warna: biru institusional (indigo). */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+  --color-brand-950: #1e1b4b;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+
+  --radius-card: 1rem;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 10px 30px -18px rgb(15 23 42 / 0.18);
+  --shadow-lift: 0 2px 4px -1px rgb(15 23 42 / 0.06), 0 18px 40px -18px rgb(15 23 42 / 0.25);
+}
+
 @layer base {
-  body { @apply bg-slate-50 text-slate-900 antialiased; }
-  h1 { @apply mb-4 text-2xl font-bold; }
-  h2 { @apply mb-3 mt-8 text-lg font-semibold; }
-  input:not([type="checkbox"]), select {
-    @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm;
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
   }
-  button { @apply cursor-pointer; }
-  th, td { @apply border-b border-slate-200 px-2 py-2 text-left; }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+
+  h1 {
+    @apply text-2xl font-bold tracking-tight text-slate-900;
+  }
+
+  h2 {
+    @apply text-base font-semibold tracking-tight text-slate-900;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-brand-950);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):focus,
+  select:focus,
+  textarea:focus {
+    @apply border-brand-500 ring-2 ring-brand-500/20;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    @apply cursor-not-allowed bg-slate-100 text-slate-500;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply size-4 shrink-0 rounded border-slate-300 accent-brand-600;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
-  .btn { @apply rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800; }
-  .btn-alt { @apply rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-100; }
-  .flash { @apply mb-4 rounded-md px-4 py-3 text-sm; }
+  /* ── Wadah ── */
+  .card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card;
+  }
+
+  .card-hover {
+    @apply transition hover:border-brand-200 hover:shadow-lift;
+  }
+
+  .section-title {
+    @apply mb-3 flex items-center justify-between gap-3 text-sm font-semibold uppercase tracking-wider text-slate-500;
+  }
+
+  /* ── Tombol ── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-700 active:bg-brand-800 disabled:cursor-wait disabled:opacity-60;
+  }
+
+  .btn-alt {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100 disabled:cursor-wait disabled:opacity-60;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 shadow-xs transition hover:border-rose-300 hover:bg-rose-50 active:bg-rose-100 disabled:cursor-wait disabled:opacity-60;
+  }
+
+  /* ── Formulir ── */
+  .field {
+    @apply block;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-medium tracking-wide text-slate-500;
+  }
+
+  .hint {
+    @apply mt-1 block text-xs text-slate-500;
+  }
+
+  .checkbox-row {
+    @apply flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm text-slate-700;
+  }
+
+  /* ── Data ── */
+  .table-wrap {
+    @apply overflow-x-auto rounded-xl border border-slate-200/80;
+  }
+
+  .table {
+    @apply w-full text-sm;
+  }
+
+  .table thead th {
+    @apply whitespace-nowrap bg-slate-50/80 px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500;
+  }
+
+  .table tbody td {
+    @apply border-t border-slate-100 px-4 py-3 text-slate-700;
+  }
+
+  .table tbody tr {
+    @apply transition hover:bg-slate-50/70;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Lencana status ── */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset;
+  }
+
+  .badge-waiting {
+    @apply bg-amber-50 text-amber-700 ring-amber-200;
+  }
+
+  .badge-called {
+    @apply bg-sky-50 text-sky-700 ring-sky-200;
+  }
+
+  .badge-serving {
+    @apply bg-brand-50 text-brand-700 ring-brand-200;
+  }
+
+  .badge-done {
+    @apply bg-emerald-50 text-emerald-700 ring-emerald-200;
+  }
+
+  .badge-skipped {
+    @apply bg-slate-100 text-slate-600 ring-slate-200;
+  }
+
+  .badge-cancelled {
+    @apply bg-rose-50 text-rose-700 ring-rose-200;
+  }
+
+  /* ── Pesan ── */
+  .flash {
+    @apply mb-5 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium;
+  }
+
+  .flash-error {
+    @apply border-rose-200 bg-rose-50 text-rose-800;
+  }
+
+  .flash-ok {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-800;
+  }
+
+  /* ── Navigasi ── */
+  .nav-item {
+    @apply shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900;
+  }
+
+  .nav-item[aria-current="page"] {
+    @apply bg-brand-50 text-brand-700;
+  }
 }

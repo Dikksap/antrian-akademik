@@ -17,7 +17,8 @@ Notifikasi dikirim saat: nomor diambil, giliran mendekat, dipanggil, dilewati, d
 Perubahan antrian dan pencatatan pesan (tabel `notifications`) terjadi dalam satu transaksi
 (pola *outbox*). Setelah respons dikirim, server memproses pesan tersebut. Kegagalan sementara
 dicoba ulang maksimal 3 kali; pesan berumur lebih dari 30 menit tidak dikirim.
-Layar diperbarui dengan polling 5 detik selama tab terlihat.
+Data antrian di `/display`, `/dashboard`, dan `/petugas` dimuat di browser (client-side) lewat
+`/api/queue/*`, diperbarui dengan polling 5 detik selama tab terlihat.
 
 ## Menjalankan
 1. Buat proyek di Supabase (atau PostgreSQL lain).
@@ -32,6 +33,14 @@ Layar diperbarui dengan polling 5 detik selama tab terlihat.
 **Keamanan:** jangan tambahkan skema `antrian` ke *Exposed schemas* di Supabase (Data API). Tabel di
 dalamnya memuat hash kata sandi dan data pribadi, dan tidak memakai RLS. Hak akses diperiksa di
 aplikasi (`requireRole` dan `src/lib/queue/`).
+
+## Memindahkan akun dari Supabase Auth
+Sekali saja, bila sebelumnya aplikasi memakai Supabase Auth. Kata sandi lama tetap berlaku; tiket
+lama tidak ikut.
+```bash
+npx tsx scripts/migrate-supabase-users.ts          # tampilkan rencana
+npx tsx scripts/migrate-supabase-users.ts --apply  # tulis
+```
 
 ## Mengubah skema database
 Ubah `prisma/schema.prisma`, lalu `npx prisma migrate dev --name nama-perubahan` terhadap database

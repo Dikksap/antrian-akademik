@@ -1,3 +1,4 @@
+import { hash } from "bcryptjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { auth } from "../../src/lib/auth";
 import { db } from "../../src/lib/db";
@@ -112,6 +113,17 @@ describe("petugas", () => {
     expect(new Set(called.map((t) => t.id)).size).toBe(2);
   });
 
+  it("panel petugas: tiket loket dan daftar tunggu, khusus staf", async () => {
+    await takeAll();
+    await queue.callNext("petugas", loket[0], svc);
+    const panel = await queue.officerQueue("petugas", loket[0], svc);
+    expect(panel.current).toMatchObject({ code: "A-001", status: "called", callCount: 1, name: "User m1" });
+    expect(panel.waiting.map((t) => t.code)).toEqual(["A-002", "A-003", "A-004", "A-005"]);
+    expect(Object.keys(panel.waiting[0]).sort()).toEqual(["callCount", "code", "id", "name", "nim", "status"]);
+    expect((await queue.officerQueue("admin", loket[1], svc)).current).toBeNull();
+    await denied(queue.officerQueue("m1", loket[0], svc), "Akses ditolak");
+  });
+
   it("papan publik tanpa data pribadi", async () => {
     await takeAll();
     await queue.callNext("petugas", loket[0], svc);
@@ -160,6 +172,20 @@ describe("hak akses", () => {
     // NIM ganda ditolak tanpa meninggalkan akun setengah jadi.
     await expect(auth.api.signUpEmail({ body: { ...clean, email: "tiga@test.id" } })).rejects.toThrow();
     expect(await db.user.findUnique({ where: { email: "tiga@test.id" } })).toBeNull();
+  });
+});
+
+describe("akun pindahan", () => {
+  it("hash bcrypt dari Supabase tetap dapat dipakai masuk", async () => {
+    await db.account.create({
+      data: {
+        id: "a1", accountId: "m1", providerId: "credential", userId: "m1",
+        password: await hash("sandi-lama-123", 10),
+      },
+    });
+    const signIn = (password: string) => auth.api.signInEmail({ body: { email: "m1@test.id", password } });
+    await expect(signIn("sandi-lama-123")).resolves.toBeTruthy();
+    await expect(signIn("sandi-salah-123")).rejects.toThrow();
   });
 });
 

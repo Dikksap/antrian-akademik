@@ -151,6 +151,30 @@ export function callNext(userId: string, counterId: number, serviceId: number) {
   });
 }
 
+export type OfficerTicket = {
+  id: string; code: string; status: TicketStatus; callCount: number; name: string; nim: string | null;
+};
+
+export type OfficerQueue = { current: OfficerTicket | null; waiting: OfficerTicket[] };
+
+/** Tiket yang sedang ditangani loket dan daftar tunggu layanan hari ini. Khusus staf. */
+export async function officerQueue(userId: string, counterId: number, serviceId: number): Promise<OfficerQueue> {
+  await assertRole(db, userId, "petugas", "admin");
+  const rows = await db.ticket.findMany({
+    where: { serviceDate: dateValue(todayWib()), status: { in: ACTIVE } },
+    orderBy: { seq: "asc" },
+    include: { user: { select: { name: true, nim: true } } },
+  });
+  const view = ({ id, code, status, callCount, user }: (typeof rows)[number]): OfficerTicket => ({
+    id, code, status, callCount, name: user.name, nim: user.nim,
+  });
+  const current = rows.find((t) => t.counterId === counterId && t.status !== "waiting");
+  return {
+    current: current ? view(current) : null,
+    waiting: rows.filter((t) => t.serviceId === serviceId && t.status === "waiting").map(view),
+  };
+}
+
 /** action: recall | start | finish | skip */
 export function updateTicket(userId: string, ticketId: string, action: string) {
   return transaction(async (tx) => {

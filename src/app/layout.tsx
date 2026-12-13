@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -6,12 +6,14 @@ export const metadata: Metadata = {
   description: "Sistem informasi manajemen antrian dengan notifikasi WhatsApp dan Telegram",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#4f46e5",
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id">
-      <body>
-        <main className="mx-auto max-w-4xl p-4 sm:p-6">{children}</main>
-      </body>
+      <body className="min-h-dvh">{children}</body>
     </html>
   );
 }

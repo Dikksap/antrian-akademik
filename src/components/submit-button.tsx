@@ -14,7 +14,13 @@ export function SubmitButton({
 }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} aria-disabled={pending} className={`${className ?? ""} disabled:cursor-wait disabled:opacity-60`}>
+    <button
+      type="submit"
+      disabled={pending}
+      aria-disabled={pending}
+      aria-busy={pending}
+      className={`${className ?? ""} disabled:cursor-wait disabled:opacity-60`}
+    >
       {pending ? pendingLabel : children}
     </button>
   );
