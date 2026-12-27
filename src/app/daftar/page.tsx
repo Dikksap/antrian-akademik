@@ -1,14 +1,19 @@
 import { SubmitButton } from "@/components/submit-button";
 import Link from "next/link";
+import { connection } from "next/server";
 import { signUp } from "@/app/actions";
+import { ClassSelect } from "@/components/class-select";
+import { db } from "@/lib/db";
 import { AuthShell } from "@/components/auth-shell";
 import { Flash, type Search } from "@/components/ui";
 
 export default async function Daftar({ searchParams }: { searchParams: Search }) {
+  await connection(); // daftar kelas dibaca saat diminta, bukan saat build
+  const classes = await db.class.findMany({ orderBy: { name: "asc" } });
   return (
     <AuthShell
-      title="Daftar mahasiswa"
-      subtitle="Satu akun untuk seluruh layanan akademik. Nomor WhatsApp dipakai untuk notifikasi antrian."
+      title="Daftar siswa"
+      subtitle="Akun baru bisa dipakai setelah disetujui admin. Nomor WhatsApp dipakai untuk pengingat."
       footer={
         <>
           Sudah punya akun?{" "}
@@ -22,20 +27,24 @@ export default async function Daftar({ searchParams }: { searchParams: Search })
       <form action={signUp} className="space-y-4">
         <label className="field">
           <span className="label">Nama lengkap</span>
-          <input name="full_name" required autoComplete="name" placeholder="Nama sesuai KTM" />
+          <input name="full_name" required autoComplete="name" placeholder="Nama lengkap" />
         </label>
         <label className="field">
-          <span className="label">NIM</span>
-          <input name="nim" required inputMode="numeric" placeholder="Nomor induk mahasiswa" />
+          <span className="label">NISN</span>
+          <input name="nisn" required inputMode="numeric" placeholder="Nomor induk siswa nasional" />
+        </label>
+        <label className="field">
+          <span className="label">Kelas</span>
+          <ClassSelect classes={classes} required />
         </label>
         <label className="field">
           <span className="label">Nomor WhatsApp</span>
           <input name="phone" required inputMode="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" />
-          <span className="hint">Gunakan nomor aktif; notifikasi antrian dikirim ke nomor ini.</span>
+          <span className="hint">Gunakan nomor aktif; pengingat peminjaman dikirim ke nomor ini.</span>
         </label>
         <label className="field">
           <span className="label">Email</span>
-          <input name="email" type="email" required autoComplete="email" placeholder="nama@umpri.ac.id" />
+          <input name="email" type="email" required autoComplete="email" placeholder="nama@email.com" />
         </label>
         <label className="field">
           <span className="label">Kata sandi</span>
@@ -46,7 +55,7 @@ export default async function Daftar({ searchParams }: { searchParams: Search })
         <label className="checkbox-row">
           <input name="consent" type="checkbox" className="mt-0.5" />
           <span>
-            Saya bersedia menerima notifikasi antrian melalui WhatsApp.
+            Saya bersedia menerima pengingat melalui WhatsApp.
           </span>
         </label>
 

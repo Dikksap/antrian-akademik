@@ -4,10 +4,10 @@ import { db } from "../db";
 export type Tx = Prisma.TransactionClient;
 
 /** Galat yang pesannya boleh ditampilkan kepada pengguna. */
-export class QueueError extends Error {}
+export class AppError extends Error {}
 
 export function userMessage(e: unknown): string {
-  if (e instanceof QueueError) return e.message;
+  if (e instanceof AppError) return e.message;
   if ((e as { code?: unknown } | null)?.code === "P2002") {
     return "Data bentrok dengan yang sudah ada. Periksa isian lalu coba lagi.";
   }
@@ -15,7 +15,7 @@ export function userMessage(e: unknown): string {
   return "Terjadi kesalahan. Periksa isian lalu coba lagi.";
 }
 
-/** Transaksi dengan batas waktu longgar: pengambilan nomor saat ramai mengantre pada kunci. */
+/** Transaksi dengan batas waktu longgar: permintaan pinjam saat ramai mengantre pada kunci. */
 export const transaction = <T>(fn: (tx: Tx) => Promise<T>) =>
   db.$transaction(fn, { maxWait: 15_000, timeout: 15_000 });
 
@@ -24,17 +24,14 @@ export const transaction = <T>(fn: (tx: Tx) => Promise<T>) =>
  */
 export async function assertRole(client: Tx, userId: string, ...roles: Role[]) {
   const user = await client.user.findUnique({ where: { id: userId }, select: { role: true } });
-  if (!user || !roles.includes(user.role)) throw new QueueError("Akses ditolak");
+  if (!user || !roles.includes(user.role)) throw new AppError("Akses ditolak");
 }
 
-const wib = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", ...options }).format(new Date());
-
 /** Tanggal hari ini di WIB, "YYYY-MM-DD". */
-export const todayWib = () => wib({});
-/** Jam sekarang di WIB, "HH:MM:SS". */
-export const timeWib = () => wib({ hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+export const todayWib = (at = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(at);
 /** Nilai untuk kolom `date`. */
 export const dateValue = (day: string) => new Date(`${day}T00:00:00Z`);
-/** Nilai kolom `time` sebagai "HH:MM:SS". */
-export const timeText = (value: Date) => value.toISOString().slice(11, 19);
+/** Kolom `date` sebagai "YYYY-MM-DD". */
+export const dayText = (value: Date) => value.toISOString().slice(0, 10);
+export const addDays = (day: string, n: number) => dayText(new Date(dateValue(day).getTime() + n * 86_400_000));

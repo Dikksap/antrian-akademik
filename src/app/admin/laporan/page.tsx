@@ -1,50 +1,82 @@
 import Form from "next/form";
+import Link from "next/link";
+import { Icon } from "@/components/icons";
 import { SubmitButton } from "@/components/submit-button";
-import { AppShell } from "@/components/app-shell";
-import { PageHeader, StatCard, StatusBadge, Table, type Search } from "@/components/ui";
+import { EmptyState, PageHeader, StatCard, StatusBadge, Table, type Search } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
-import { userMessage } from "@/lib/queue/common";
-import { reportTickets } from "@/lib/queue/tickets";
-import { dateRange, stats, type ReportRow } from "@/lib/report";
-
-const fmt = (n: number | null) => (n === null ? "—" : n.toFixed(1));
+import { addDays, todayWib, userMessage } from "@/lib/loans/common";
+import { reportLoans } from "@/lib/loans/loans";
+import { dateRange, type ReportRow } from "@/lib/report";
 
 export default async function Laporan({ searchParams }: { searchParams: Search }) {
-  const { profile } = await requireRole("petugas", "admin");
+  const { profile } = await requireRole("admin");
   const params = await searchParams;
   const { from, to } = dateRange(params.dari, params.sampai);
   let rows: ReportRow[] = [];
   let error: string | null = null;
   try {
-    rows = await reportTickets(profile.id, from, to);
+    rows = await reportLoans(profile.id, from, to);
   } catch (e) {
     error = userMessage(e);
   }
-  const services = [...new Set(rows.map((row) => row.service_name))];
-  const wait = stats(rows.map((row) => row.wait_minutes));
-  const service = stats(rows.map((row) => row.service_minutes));
-  const done = rows.filter((row) => row.status === "done").length;
+  const borrowed = rows.filter((row) => row.borrowed_date).length;
+  const returned = rows.filter((row) => row.status === "returned").length;
+  const late = rows.filter((row) => (row.days_late ?? 0) > 0).length;
+
+  const today = todayWib();
+  const presets = [
+    { label: "Hari ini", from: today, to: today },
+    { label: "7 hari", from: addDays(today, -6), to: today },
+    { label: "30 hari", from: addDays(today, -29), to: today },
+    { label: "Bulan ini", from: `${today.slice(0, 8)}01`, to: today },
+  ];
 
   return (
-    <AppShell profile={profile}>
-      <PageHeader
-        title="Laporan pelayanan"
-        description="Rekap waktu tunggu dan lama pelayanan pada rentang tanggal yang dipilih."
-      />
+    <>
+      <PageHeader title="Laporan peminjaman" description="Riwayat permintaan pinjam pada rentang tanggal yang dipilih." />
 
-      <Form action="/admin/laporan" className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
-        <label className="field">
-          <span className="label">Dari tanggal</span>
-          <input type="date" name="dari" defaultValue={from} aria-label="Dari tanggal" />
-        </label>
-        <label className="field">
-          <span className="label">Sampai tanggal</span>
-          <input type="date" name="sampai" defaultValue={to} aria-label="Sampai tanggal" />
-        </label>
-        <SubmitButton className="btn">Tampilkan</SubmitButton>
-        <a className="btn-alt" href={`/admin/laporan/csv?dari=${from}&sampai=${to}`}>
-          Unduh CSV
-        </a>
+      <Form action="/admin/laporan" className="card p-4 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <div className="grid flex-1 gap-3 sm:grid-cols-2">
+            <label className="field">
+              <span className="label">Dari tanggal</span>
+              <input type="date" name="dari" defaultValue={from} />
+            </label>
+            <label className="field">
+              <span className="label">Sampai tanggal</span>
+              <input type="date" name="sampai" defaultValue={to} />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <SubmitButton className="btn">
+              <Icon name="report" className="size-4" />
+              Tampilkan
+            </SubmitButton>
+            <a className="btn-alt" href={`/admin/laporan/csv?dari=${from}&sampai=${to}`}>
+              <Icon name="download" className="size-4" />
+              Unduh CSV
+            </a>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
+          <span className="mr-1 text-xs font-medium text-slate-500">Rentang cepat:</span>
+          {presets.map((preset) => {
+            const active = from === preset.from && to === preset.to;
+            return (
+              <Link
+                key={preset.label}
+                href={`/admin/laporan?dari=${preset.from}&sampai=${preset.to}`}
+                className={
+                  active
+                    ? "btn-sm inline-flex items-center justify-center bg-brand-50 font-semibold text-brand-700 ring-1 ring-inset ring-brand-200"
+                    : "btn-ghost btn-sm"
+                }
+              >
+                {preset.label}
+              </Link>
+            );
+          })}
+        </div>
       </Form>
 
       {error && (
@@ -53,99 +85,86 @@ export default async function Laporan({ searchParams }: { searchParams: Search }
         </p>
       )}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total tiket" value={rows.length} hint={`${from} – ${to}`} />
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Selesai"
-          value={done}
-          tone="emerald"
-          hint={rows.length ? `${Math.round((done / rows.length) * 100)}% dari total tiket` : "belum ada data"}
+          label="Permintaan"
+          value={rows.length}
+          hint={`${from} – ${to}`}
+          icon={<Icon name="inbox" className="size-5" />}
         />
-        <StatCard label="Rerata tunggu" value={fmt(wait.mean)} tone="brand" hint="menit" />
-        <StatCard label="Rerata layanan" value={fmt(service.mean)} hint="menit" />
+        <StatCard
+          label="Dipinjamkan"
+          value={borrowed}
+          tone="brand"
+          icon={<Icon name="package" className="size-5" />}
+        />
+        <StatCard
+          label="Sudah dikembalikan"
+          value={returned}
+          tone="emerald"
+          icon={<Icon name="check" className="size-5" />}
+        />
+        <StatCard
+          label="Terlambat"
+          value={late}
+          tone="rose"
+          icon={<Icon name="alert" className="size-5" />}
+        />
       </div>
 
       <section className="mt-8">
-        <h2 className="section-title">Ringkasan per layanan (menit)</h2>
-        <Table
-          head={
-            <tr>
-              <th>Layanan</th>
-              <th>Tiket</th>
-              <th>Selesai</th>
-              <th>Tunggu (rerata)</th>
-              <th>Tunggu (median)</th>
-              <th>Layanan (rerata)</th>
-            </tr>
-          }
-        >
-          {services.length === 0 && (
-            <tr>
-              <td colSpan={6} className="py-8 text-center text-slate-400">
-                Tidak ada data pada rentang ini.
-              </td>
-            </tr>
-          )}
-          {services.map((name) => {
-            const serviceRows = rows.filter((row) => row.service_name === name);
-            const serviceWait = stats(serviceRows.map((row) => row.wait_minutes));
-            return (
-              <tr key={name}>
-                <td className="font-medium text-slate-900">{name}</td>
-                <td className="num">{serviceRows.length}</td>
-                <td className="num">{serviceRows.filter((row) => row.status === "done").length}</td>
-                <td className="num">{fmt(serviceWait.mean)}</td>
-                <td className="num">{fmt(serviceWait.median)}</td>
-                <td className="num">{fmt(stats(serviceRows.map((row) => row.service_minutes)).mean)}</td>
-              </tr>
-            );
-          })}
-        </Table>
-      </section>
-
-      <section className="mt-8">
         <h2 className="section-title">
-          Rincian tiket
-          <span className="text-[11px] font-normal normal-case tracking-normal text-slate-500">
-            {rows.length > 200 ? `200 dari ${rows.length} tiket` : `${rows.length} tiket`}
+          Rincian
+          <span className="text-[11px] font-normal text-slate-500">
+            {rows.length > 200 ? `200 dari ${rows.length}` : `${rows.length} baris`}
           </span>
         </h2>
-        <Table
-          head={
-            <tr>
-              <th>Tanggal</th>
-              <th>Nomor</th>
-              <th>Status</th>
-              <th>Tunggu (menit)</th>
-              <th>Layanan (menit)</th>
-            </tr>
-          }
-        >
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={5} className="py-8 text-center text-slate-400">
-                Tidak ada tiket pada rentang ini.
-              </td>
-            </tr>
-          )}
-          {rows.slice(0, 200).map((row) => (
-            <tr key={`${row.service_date}-${row.code}`}>
-              <td className="num text-xs text-slate-500">{row.service_date}</td>
-              <td className="num font-semibold text-slate-900">{row.code}</td>
-              <td>
-                <StatusBadge status={row.status} />
-              </td>
-              <td className="num">{row.wait_minutes ?? "—"}</td>
-              <td className="num">{row.service_minutes ?? "—"}</td>
-            </tr>
-          ))}
-        </Table>
-        {rows.length > 200 && (
-          <p className="mt-2 text-xs text-slate-500">
-            Menampilkan 200 baris pertama. Unduh CSV untuk data lengkap.
-          </p>
+        {rows.length === 0 ? (
+          <EmptyState
+            icon="report"
+            title="Tidak ada data pada rentang ini"
+            description="Ubah rentang tanggal atau pilih salah satu rentang cepat di atas."
+          />
+        ) : (
+          <>
+            <Table
+              head={
+                <tr>
+                  <th>Diminta</th>
+                  <th>Barang</th>
+                  <th>Murid</th>
+                  <th>Status</th>
+                  <th>Batas</th>
+                  <th>Kembali</th>
+                  <th>Terlambat (hari)</th>
+                </tr>
+              }
+            >
+              {rows.slice(0, 200).map((row, i) => (
+                <tr key={i}>
+                  <td className="num text-xs text-slate-500">{row.requested_date}</td>
+                  <td>
+                    <span className="font-medium text-slate-900">{row.item_name}</span>
+                    <span className="num block text-[11px] text-slate-500">{row.item_code}</span>
+                  </td>
+                  <td>
+                    {row.borrower} {row.kelas && `(${row.kelas})`}
+                  </td>
+                  <td>
+                    <StatusBadge status={row.status} />
+                  </td>
+                  <td className="num text-xs">{row.due_date ?? "—"}</td>
+                  <td className="num text-xs">{row.returned_date ?? "—"}</td>
+                  <td className="num">{row.days_late ?? "—"}</td>
+                </tr>
+              ))}
+            </Table>
+            {rows.length > 200 && (
+              <p className="mt-2 text-xs text-slate-500">Menampilkan 200 baris pertama. Unduh CSV untuk data lengkap.</p>
+            )}
+          </>
         )}
       </section>
-    </AppShell>
+    </>
   );
 }

@@ -14,7 +14,7 @@ export async function claimNotifications(limit = 20): Promise<Claimed[]> {
   // Pesan yang sudah basi tidak dikirim.
   await db.$executeRaw`
     UPDATE antrian.notifications SET status = 'expired'
-    WHERE status IN ('pending', 'sending') AND created_at < now() - interval '30 minutes'`;
+    WHERE status IN ('pending', 'sending') AND created_at < now() - interval '12 hours'`;
 
   return db.$queryRaw<Claimed[]>`
     UPDATE antrian.notifications n

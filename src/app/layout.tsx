@@ -2,12 +2,12 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Antrian Layanan Akademik UMPRI",
-  description: "Sistem informasi manajemen antrian dengan notifikasi WhatsApp dan Telegram",
+  title: "Perpustakaan SDN 02 Sukaagung Barat",
+  description: "Peminjaman buku dan alat dengan antrian dan pengingat pengembalian",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4f46e5",
+  themeColor: "#0d9488",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

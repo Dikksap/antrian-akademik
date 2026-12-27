@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Role } from "../../generated/prisma/client";
 import { db } from "../db";
-import { QueueError, assertRole, transaction } from "./common";
+import { AppError, assertRole, transaction } from "./common";
 
 /** Kolom yang boleh diubah pemilik akun dibatasi di sini. */
 export async function saveProfile(
   userId: string,
-  data: { name: string; phone: string | null; notifyWhatsapp: boolean; notifyTelegram: boolean },
+  data: { name: string; kelas: string | null; phone: string | null; notifyWhatsapp: boolean; notifyTelegram: boolean },
 ) {
-  const { name, phone, notifyWhatsapp, notifyTelegram } = data;
-  await db.user.update({ where: { id: userId }, data: { name, phone, notifyWhatsapp, notifyTelegram } });
+  const { name, kelas, phone, notifyWhatsapp, notifyTelegram } = data;
+  await db.user.update({ where: { id: userId }, data: { name, kelas, phone, notifyWhatsapp, notifyTelegram } });
 }
 
 export function createTelegramLinkToken(userId: string) {
@@ -44,14 +44,14 @@ export async function unlinkTelegram(userId: string) {
   await db.user.update({ where: { id: userId }, data: { telegramChatId: null } });
 }
 
-export async function setUserRole(adminId: string, nimOrEmail: string, role: string) {
+export async function setUserRole(adminId: string, nisnOrEmail: string, role: string) {
   await assertRole(db, adminId, "admin");
-  if (!Object.hasOwn(Role, role)) throw new QueueError("Peran tidak valid");
+  if (!Object.hasOwn(Role, role)) throw new AppError("Peran tidak valid");
   const user = await db.user.findFirst({
-    where: { OR: [{ nim: nimOrEmail }, { email: nimOrEmail.toLowerCase() }] },
+    where: { OR: [{ nisn: nisnOrEmail }, { email: nisnOrEmail.toLowerCase() }] },
     select: { id: true },
   });
-  if (!user) throw new QueueError("Pengguna tidak ditemukan");
-  if (user.id === adminId) throw new QueueError("Tidak dapat mengubah peran sendiri");
-  await db.user.update({ where: { id: user.id }, data: { role: role as Role } });
+  if (!user) throw new AppError("Pengguna tidak ditemukan");
+  if (user.id === adminId) throw new AppError("Tidak dapat mengubah peran sendiri");
+  await db.user.update({ where: { id: user.id }, data: { role: role as Role, approved: true } });
 }

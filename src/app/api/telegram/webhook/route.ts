@@ -1,5 +1,5 @@
 import { sendTelegram } from "@/lib/notifications/providers";
-import { linkTelegram } from "@/lib/queue/accounts";
+import { linkTelegram } from "@/lib/loans/accounts";
 
 type Update = { message?: { text?: string; chat: { id: number; type: string } } };
 
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!msg?.text || msg.chat.type !== "private") return Response.json({ ok: true });
 
   const token = msg.text.match(/^\/start\s+([a-f0-9]{32})$/)?.[1];
-  let reply = "Untuk menghubungkan akun, buka menu Pengaturan di aplikasi antrian.";
+  let reply = "Untuk menghubungkan akun, buka menu Pengaturan di aplikasi perpustakaan.";
   if (token) {
     let linked: boolean;
     try {
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       return new Response("Database error", { status: 500 }); // Telegram mencoba lagi
     }
     reply = linked
-      ? "Akun berhasil dihubungkan. Notifikasi antrian akan dikirim ke sini."
+      ? "Akun berhasil dihubungkan. Pengingat peminjaman akan dikirim ke sini."
       : "Tautan tidak berlaku atau kedaluwarsa. Buat tautan baru di menu Pengaturan.";
   }
   await sendTelegram(msg.chat.id, reply);

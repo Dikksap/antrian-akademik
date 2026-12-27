@@ -8,12 +8,12 @@ export default async function Login({ searchParams }: { searchParams: Search }) 
   return (
     <AuthShell
       title="Masuk"
-      subtitle="Gunakan akun yang terdaftar untuk mengambil nomor antrian dan memantau giliran."
+      subtitle="Gunakan akun yang terdaftar untuk meminjam dan melihat batas pengembalian."
       footer={
         <>
           Belum punya akun?{" "}
           <Link className="font-medium text-brand-700 hover:underline" href="/daftar">
-            Daftar sebagai mahasiswa
+            Daftar sebagai siswa
           </Link>
         </>
       }
@@ -22,7 +22,7 @@ export default async function Login({ searchParams }: { searchParams: Search }) 
       <form action={signIn} className="space-y-4">
         <label className="field">
           <span className="label">Email</span>
-          <input name="email" type="email" required autoComplete="email" placeholder="nama@umpri.ac.id" />
+          <input name="email" type="email" required autoComplete="email" placeholder="nama@email.com" />
         </label>
         <label className="field">
           <span className="label">Kata sandi</span>

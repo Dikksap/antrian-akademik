@@ -5,7 +5,7 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
 select cron.schedule(
-  'kirim-notifikasi-antrian',
+  'kirim-notifikasi-perpus',
   '* * * * *',
   $$
   select net.http_post(
@@ -14,4 +14,4 @@ select cron.schedule(
   );
   $$
 );
--- Menghentikan: select cron.unschedule('kirim-notifikasi-antrian');
+-- Menghentikan: select cron.unschedule('kirim-notifikasi-perpus');

@@ -1,20 +1,33 @@
-export type NotificationEvent = "created" | "near" | "called" | "skipped" | "done";
+export type NotificationEvent =
+  | "queued" | "ready" | "borrowed" | "due_soon" | "due_today" | "overdue" | "returned" | "expired";
 export type Payload = {
   name: string;
-  code: string;
-  service: string;
-  counter: string | null;
-  ahead: number;
+  item: string;
+  dueDate: string | null; // "YYYY-MM-DD"
+  position: number | null;
 };
 
+/** "2026-12-29" menjadi "Selasa, 29 Desember 2026". */
+export const formatDate = (day: string) =>
+  new Intl.DateTimeFormat("id-ID", { dateStyle: "full", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+
+/** "2026-12-29" menjadi "29 Des 2026". */
+export const formatShortDate = (day: string) =>
+  new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+
 export function renderMessage(event: NotificationEvent, p: Payload): string {
-  const head = `Halo ${p.name || "Mahasiswa"},`;
+  const due = p.dueDate ? formatDate(p.dueDate) : "-";
   const body: Record<NotificationEvent, string> = {
-    created: `Nomor antrian Anda ${p.code} untuk layanan ${p.service}. Antrian di depan Anda: ${p.ahead}.`,
-    near: `Giliran Anda (${p.code}, ${p.service}) sudah dekat. Antrian di depan: ${p.ahead}. Mohon menuju ruang layanan.`,
-    called: `Nomor ${p.code} DIPANGGIL. Silakan menuju ${p.counter ?? "loket layanan"} sekarang.`,
-    skipped: `Nomor ${p.code} dilewati karena Anda tidak hadir saat dipanggil. Silakan ambil nomor baru bila masih memerlukan layanan.`,
-    done: `Layanan ${p.service} (${p.code}) telah selesai. Terima kasih.`,
+    queued: `Stok ${p.item} sedang habis. Kamu masuk antrian urutan ke-${p.position}. Kami kabari saat giliranmu.`,
+    ready: `${p.item} SIAP DIAMBIL di perpustakaan. Ambil paling lambat besok, ya.`,
+    borrowed: `Kamu meminjam ${p.item}. Kembalikan paling lambat ${due}.`,
+    due_soon: `Pengingat: ${p.item} harus dikembalikan besok, ${due}.`,
+    due_today: `Hari ini batas pengembalian ${p.item}. Mohon dikembalikan ke perpustakaan.`,
+    overdue: `${p.item} BELUM DIKEMBALIKAN. Batasnya ${due}. Segera kembalikan ke perpustakaan.`,
+    returned: `${p.item} sudah dikembalikan. Terima kasih!`,
+    expired: `Jatah ${p.item} dibatalkan karena tidak diambil. Kamu bisa meminta lagi di katalog.`,
   };
-  return `${head}\n${body[event]}\n\n— Bagian Akademik UMPRI`;
+  return `Halo ${p.name || "Siswa"},\n${body[event]}\n\n— Perpustakaan SDN 02 Sukaagung Barat`;
 }

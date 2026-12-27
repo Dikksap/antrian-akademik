@@ -13,23 +13,21 @@ datasource db {
 }
 
 enum Role {
-  mahasiswa
-  petugas
+  siswa
   admin
 
   @@map("user_role")
   @@schema("antrian")
 }
 
-enum TicketStatus {
-  waiting
-  called
-  serving
-  done
-  skipped
+enum LoanStatus {
+  waiting // antri, stok habis
+  ready // jatah sudah disisihkan, menunggu diambil
+  borrowed
+  returned
   cancelled
 
-  @@map("ticket_status")
+  @@map("loan_status")
   @@schema("antrian")
 }
 
@@ -43,17 +41,21 @@ model User {
   image          String?
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  nim            String?  @unique
-  role           Role     @default(mahasiswa)
+  nisn           String?  @unique
+  kelas          String?
+  approved       Boolean  @default(false) // disetujui admin
+  role           Role     @default(siswa)
   phone          String?
   telegramChatId BigInt?  @unique @map("telegram_chat_id")
   notifyWhatsapp Boolean  @default(false) @map("notify_whatsapp")
   notifyTelegram Boolean  @default(true) @map("notify_telegram")
 
+  schoolClass   Class?              @relation(fields: [kelas], references: [name], onDelete: Restrict)
   sessions      Session[]
   accounts      Account[]
-  tickets       Ticket[]            @relation("owner")
-  served        Ticket[]            @relation("officer")
+  loans         Loan[]              @relation("borrower")
+  handedOver    Loan[]              @relation("handedOver")
+  received      Loan[]              @relation("received")
   notifications Notification[]
   linkTokens    TelegramLinkToken[]
 
@@ -111,74 +113,73 @@ model Verification {
   @@schema("antrian")
 }
 
-// ───────────── Antrian ─────────────
+// ───────────── Peminjaman ─────────────
 
-model Service {
-  id         Int      @id @default(autoincrement())
-  code       String   @unique
-  name       String
-  avgMinutes Int      @default(10) @map("avg_minutes")
-  dailyQuota Int?     @map("daily_quota")
-  isActive   Boolean  @default(true) @map("is_active")
-  tickets    Ticket[]
+model Category {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  items Item[]
 
-  @@map("services")
+  @@map("categories")
   @@schema("antrian")
 }
 
-model Counter {
-  id       Int      @id @default(autoincrement())
-  name     String   @unique
-  isActive Boolean  @default(true) @map("is_active")
-  tickets  Ticket[]
+model Class {
+  name     String @id
+  students User[]
 
-  @@map("counters")
+  @@map("classes")
   @@schema("antrian")
 }
 
-model Setting {
-  id            Int       @id @default(1)
-  nearThreshold Int       @default(3) @map("near_threshold")
-  openTime      DateTime? @map("open_time") @db.Time(6) // null = tanpa batasan jam (WIB)
-  closeTime     DateTime? @map("close_time") @db.Time(6)
+model Item {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique
+  name        String
+  categoryId  Int          @map("category_id")
+  description String       @default("")
+  stock       Int          @default(1) // jumlah unit yang dimiliki
+  loanDays    Int          @default(7) @map("loan_days")
+  isActive    Boolean      @default(true) @map("is_active")
+  photoPath   String?      @map("photo_path") // nama objek di bucket Supabase `barang`
+  category    Category     @relation(fields: [categoryId], references: [id])
+  loans       Loan[]
 
-  @@map("settings")
+  @@map("items")
   @@schema("antrian")
 }
 
-model Ticket {
-  id           String       @id @default(uuid()) @db.Uuid
-  serviceId    Int          @map("service_id")
-  userId       String       @map("user_id")
-  serviceDate  DateTime     @map("service_date") @db.Date
-  seq          Int
-  code         String
-  status       TicketStatus @default(waiting)
-  counterId    Int?         @map("counter_id")
-  servedById   String?      @map("served_by")
-  nearNotified Boolean      @default(false) @map("near_notified")
-  callCount    Int          @default(0) @map("call_count")
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  calledAt     DateTime?    @map("called_at") @db.Timestamptz(6)
-  startedAt    DateTime?    @map("started_at") @db.Timestamptz(6)
-  finishedAt   DateTime?    @map("finished_at") @db.Timestamptz(6)
+model Loan {
+  id           String     @id @default(uuid()) @db.Uuid
+  seq          Int        @default(autoincrement()) // urutan antrian (FIFO)
+  itemId       Int        @map("item_id")
+  userId       String     @map("user_id")
+  status       LoanStatus @default(waiting)
+  requestedAt  DateTime   @default(now()) @map("requested_at") @db.Timestamptz(6)
+  readyAt      DateTime?  @map("ready_at") @db.Timestamptz(6)
+  borrowedAt   DateTime?  @map("borrowed_at") @db.Timestamptz(6)
+  dueDate      DateTime?  @map("due_date") @db.Date // tanggal WIB
+  returnedAt   DateTime?  @map("returned_at") @db.Timestamptz(6)
+  cancelledAt  DateTime?  @map("cancelled_at") @db.Timestamptz(6)
+  handedOverBy String?    @map("handed_over_by")
+  receivedBy   String?    @map("received_by")
 
-  service       Service        @relation(fields: [serviceId], references: [id])
-  counter       Counter?       @relation(fields: [counterId], references: [id])
-  user          User           @relation("owner", fields: [userId], references: [id], onDelete: Cascade)
-  servedBy      User?          @relation("officer", fields: [servedById], references: [id], onDelete: SetNull)
+  item          Item           @relation(fields: [itemId], references: [id])
+  user          User           @relation("borrower", fields: [userId], references: [id], onDelete: Cascade)
+  handedOver    User?          @relation("handedOver", fields: [handedOverBy], references: [id], onDelete: SetNull)
+  receiver      User?          @relation("received", fields: [receivedBy], references: [id], onDelete: SetNull)
   notifications Notification[]
 
-  @@unique([serviceId, serviceDate, seq])
-  @@index([serviceDate, serviceId, status, seq], map: "tickets_queue_idx")
-  @@map("tickets")
+  @@index([itemId, status, seq], map: "loans_queue_idx")
+  @@index([userId])
+  @@map("loans")
   @@schema("antrian")
 }
 
-// Outbox notifikasi: ditulis dalam transaksi yang sama dengan perubahan antrian.
+// Outbox notifikasi: ditulis dalam transaksi yang sama dengan perubahan peminjaman.
 model Notification {
   id            Int       @id @default(autoincrement())
-  ticketId      String    @map("ticket_id") @db.Uuid
+  loanId        String    @map("loan_id") @db.Uuid
   userId        String    @map("user_id")
   channel       String
   event         String
@@ -191,7 +192,7 @@ model Notification {
   lockedAt      DateTime? @map("locked_at") @db.Timestamptz(6)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   sentAt        DateTime? @map("sent_at") @db.Timestamptz(6)
-  ticket        Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  loan          Loan      @relation(fields: [loanId], references: [id], onDelete: Cascade)
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([status, nextAttemptAt], map: "notifications_pending_idx")

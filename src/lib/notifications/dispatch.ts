@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import { claimNotifications } from "../queue/outbox";
+import { claimNotifications } from "../loans/outbox";
 import { sendTelegram, sendWhatsApp, type SendResult } from "./providers";
 import { renderMessage } from "./templates";
 

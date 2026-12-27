@@ -52,7 +52,7 @@ export function useLive<T>(url: string, renderedAt?: string) {
     };
   }, [url, renderedAt]);
 
-  // Data milik URL lain (mis. loket sebelumnya) tidak boleh tampil.
+  // Data milik URL lain (mis. halaman sebelumnya) tidak boleh tampil.
   const current = result.url === url;
   return { data: current ? result.data : undefined, failed: current && result.failed };
 }

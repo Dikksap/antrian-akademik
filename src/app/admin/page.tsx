@@ -1,260 +1,281 @@
-import { SubmitButton } from "@/components/submit-button";
-import { saveCounter, saveQueueSettings, saveService, setRole } from "@/app/actions";
-import { AppShell } from "@/components/app-shell";
-import { Flash, PageHeader, type Search } from "@/components/ui";
+import Link from "next/link";
+import { Icon } from "@/components/icons";
+import { LiveRefresh } from "@/components/live-refresh";
+import { PageHeader, StatCard } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
-import { timeText } from "@/lib/queue/common";
 import { db } from "@/lib/db";
-import type { Service } from "@/generated/prisma/client";
-import type { ReactNode } from "react";
+import { dateValue, todayWib } from "@/lib/loans/common";
 
-const ROLE_OPTIONS = ["petugas", "admin", "mahasiswa"];
-
-const NOTIFY_STATUS: Record<string, { label: string; tone: string }> = {
-  pending: { label: "Menunggu", tone: "badge-waiting" },
-  sent: { label: "Terkirim", tone: "badge-done" },
-  failed: { label: "Gagal", tone: "badge-cancelled" },
-};
-
-const NOTIFY_EVENT: Record<string, string> = {
-  created: "Nomor dibuat",
-  near: "Giliran dekat",
-  called: "Dipanggil",
-  skipped: "Dilewati",
-  done: "Selesai",
-};
-
-const CHANNEL_LABEL: Record<string, string> = {
-  whatsapp: "WhatsApp",
-  telegram: "Telegram",
-};
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="card overflow-hidden">
-      <div className="border-b border-slate-100 px-5 py-4">
-        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
-        {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
-      </div>
-      <div className="p-5">{children}</div>
-    </section>
-  );
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 }
 
-function ServiceForm({ service }: { service?: Service }) {
-  return (
-    <form
-      action={saveService}
-      className={`grid items-center gap-2 rounded-xl border p-3 sm:grid-cols-[5rem_1fr_6rem_6rem_5rem_auto] ${
-        service ? "border-slate-200 bg-white" : "border-dashed border-brand-200 bg-brand-50/40"
-      }`}
-    >
-      <input type="hidden" name="id" value={service?.id ?? ""} />
-      <input
-        name="code"
-        defaultValue={service?.code}
-        placeholder="Kode"
-        aria-label="Kode layanan"
-        required
-        maxLength={3}
-        className="uppercase"
-      />
-      <input
-        name="name"
-        defaultValue={service?.name}
-        placeholder="Nama layanan baru"
-        aria-label="Nama layanan"
-        required
-      />
-      <input
-        name="avg_minutes"
-        type="number"
-        min={1}
-        max={240}
-        defaultValue={service?.avgMinutes ?? 10}
-        aria-label="Rata-rata menit per layanan"
-        title="Rata-rata menit"
-      />
-      <input
-        name="daily_quota"
-        type="number"
-        min={1}
-        defaultValue={service?.dailyQuota ?? ""}
-        placeholder="Kuota"
-        aria-label="Kuota harian"
-      />
-      <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
-        <input type="checkbox" name="is_active" defaultChecked={service?.isActive ?? true} />
-        Aktif
-      </label>
-      <SubmitButton className={service ? "btn-alt" : "btn"}>{service ? "Simpan" : "Tambah"}</SubmitButton>
-    </form>
-  );
+function shortDate(date: Date) {
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 }
 
-export default async function Admin({ searchParams }: { searchParams: Search }) {
-  const { profile } = await requireRole("admin");
-  const [services, counters, cfg, log] = await Promise.all([
-    db.service.findMany({ orderBy: { code: "asc" } }),
-    db.counter.findMany({ orderBy: { id: "asc" } }),
-    db.setting.findUnique({ where: { id: 1 } }),
-    db.notification.findMany({ orderBy: { id: "desc" }, take: 20 }),
+export default async function Ringkasan() {
+  await requireRole("admin");
+  const today = todayWib();
+  const todayDate = dateValue(today);
+  const [pending, ready, borrowed, overdue, waiting, pendingStudents, overdueLoans] = await Promise.all([
+    db.user.count({ where: { role: "siswa", approved: false } }),
+    db.loan.count({ where: { status: "ready" } }),
+    db.loan.count({ where: { status: "borrowed" } }),
+    db.loan.count({ where: { status: "borrowed", dueDate: { lt: todayDate } } }),
+    db.loan.count({ where: { status: "waiting" } }),
+    db.user.findMany({
+      where: { role: "siswa", approved: false },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { id: true, name: true, email: true, kelas: true },
+    }),
+    db.loan.findMany({
+      where: { status: "borrowed", dueDate: { lt: todayDate } },
+      orderBy: { dueDate: "asc" },
+      take: 3,
+      select: {
+        id: true,
+        dueDate: true,
+        item: { select: { name: true } },
+        user: { select: { name: true, kelas: true } },
+      },
+    }),
   ]);
-  const clock = (value?: Date | null) => (value ? timeText(value).slice(0, 5) : "");
+
+  const todayLabel = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
+
+  const cards = [
+    {
+      href: "/admin/siswa?status=menunggu",
+      label: "Menunggu persetujuan",
+      value: pending,
+      hint: "Pendaftaran murid baru",
+      tone: "amber",
+      icon: "userPlus",
+    },
+    {
+      href: "/admin/peminjaman",
+      label: "Siap diambil",
+      value: ready,
+      hint: "Menunggu diserahkan",
+      tone: "brand",
+      icon: "package",
+    },
+    {
+      href: "/admin/peminjaman",
+      label: "Sedang dipinjam",
+      value: borrowed,
+      hint: "Belum dikembalikan",
+      tone: "sky",
+      icon: "loans",
+    },
+    {
+      href: "/admin/peminjaman",
+      label: "Terlambat",
+      value: overdue,
+      hint: "Melewati batas kembali",
+      tone: "rose",
+      icon: "alert",
+    },
+    {
+      href: "/admin/peminjaman",
+      label: "Antri",
+      value: waiting,
+      hint: "Menunggu stok tersedia",
+      tone: "default",
+      icon: "clock",
+    },
+  ] as const;
+
+  const quickActions = [
+    { href: "/admin/barang?tambah=1", label: "Tambah barang", icon: "plus" },
+    { href: "/admin/siswa?tambah=1", label: "Tambah murid", icon: "userPlus" },
+    { href: "/admin/peminjaman", label: "Proses peminjaman", icon: "loans" },
+    { href: "/admin/laporan", label: "Lihat laporan", icon: "report" },
+  ] as const;
+
+  const attentionCount = pending + overdue;
 
   return (
-    <AppShell profile={profile}>
-      <Flash params={await searchParams} />
+    <>
+      <LiveRefresh />
       <PageHeader
-        title="Admin"
-        description="Kelola layanan, loket, aturan antrian, peran pengguna, dan riwayat notifikasi."
+        title="Ringkasan"
+        description={`Keadaan perpustakaan saat ini · ${todayLabel}`}
+        actions={
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-xs">
+            <span aria-hidden="true" className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+            </span>
+            Diperbarui otomatis
+          </span>
+        }
       />
 
-      <div className="space-y-6">
-        <Section title="Layanan" description="Kode dipakai sebagai awalan nomor antrian, misalnya A-001.">
-          <div className="hidden gap-2 px-1 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 sm:grid sm:grid-cols-[5rem_1fr_6rem_6rem_5rem_auto]">
-            <span>Kode</span>
-            <span>Nama layanan</span>
-            <span>Menit</span>
-            <span>Kuota</span>
-            <span>Aktif</span>
-            <span />
-          </div>
-          <div className="space-y-2">
-            {services.map((service) => (
-              <ServiceForm key={service.id} service={service} />
-            ))}
-            <ServiceForm />
-          </div>
-        </Section>
-
-        <Section title="Loket" description="Loket aktif dapat dipilih petugas saat memanggil antrian.">
-          <div className="space-y-2">
-            {[...counters, null].map((counter) => (
-              <form
-                key={counter?.id ?? "new"}
-                action={saveCounter}
-                className={`grid items-center gap-2 rounded-xl border p-3 sm:grid-cols-[1fr_5rem_auto] ${
-                  counter ? "border-slate-200 bg-white" : "border-dashed border-brand-200 bg-brand-50/40"
-                }`}
-              >
-                <input type="hidden" name="id" value={counter?.id ?? ""} />
-                <input
-                  name="name"
-                  defaultValue={counter?.name}
-                  placeholder="Nama loket baru"
-                  aria-label="Nama loket"
-                  required
-                />
-                <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
-                  <input type="checkbox" name="is_active" defaultChecked={counter?.isActive ?? true} />
-                  Aktif
-                </label>
-                <SubmitButton className={counter ? "btn-alt" : "btn"}>
-                  {counter ? "Simpan" : "Tambah"}
-                </SubmitButton>
-              </form>
-            ))}
-          </div>
-        </Section>
-
-        <Section title="Aturan antrian" description="Jam layanan memakai WIB dan berlaku untuk seluruh layanan.">
-          <form action={saveQueueSettings} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-            <label className="field">
-              <span className="label">Notifikasi &quot;sudah dekat&quot;</span>
-              <input
-                name="near_threshold"
-                type="number"
-                min={1}
-                max={20}
-                defaultValue={cfg?.nearThreshold}
-                aria-label="Jumlah antrian terdepan untuk notifikasi"
-              />
-              <span className="hint">Dikirim saat sisa antrian ≤ N.</span>
-            </label>
-            <label className="field">
-              <span className="label">Buka (WIB)</span>
-              <input name="open_time" type="time" defaultValue={clock(cfg?.openTime)} />
-            </label>
-            <label className="field">
-              <span className="label">Tutup (WIB)</span>
-              <input name="close_time" type="time" defaultValue={clock(cfg?.closeTime)} />
-            </label>
-            <SubmitButton className="btn">Simpan</SubmitButton>
-          </form>
-        </Section>
-
-        <Section title="Peran pengguna" description="Cari pengguna lewat NIM atau email, lalu ubah perannya.">
-          <form action={setRole} className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
-            <label className="field">
-              <span className="label">NIM atau email</span>
-              <input name="user" placeholder="cth. 20210001 atau nama@umpri.ac.id" required />
-            </label>
-            <label className="field">
-              <span className="label">Peran</span>
-              <select name="role" defaultValue="petugas">
-                {ROLE_OPTIONS.map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <SubmitButton className="btn">Ubah peran</SubmitButton>
-          </form>
-        </Section>
-
-        <Section title="20 notifikasi terakhir" description="Status pengiriman pesan ke WhatsApp/Telegram.">
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Kanal</th>
-                  <th>Peristiwa</th>
-                  <th>Status</th>
-                  <th>Percobaan</th>
-                  <th>Galat terakhir</th>
-                </tr>
-              </thead>
-              <tbody>
-                {log.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400">
-                      Belum ada notifikasi.
-                    </td>
-                  </tr>
-                )}
-                {log.map((row) => {
-                  const status = NOTIFY_STATUS[row.status] ?? { label: row.status, tone: "badge-skipped" };
-                  return (
-                    <tr key={row.id}>
-                      <td className="text-xs font-medium text-slate-600">
-                        {CHANNEL_LABEL[row.channel] ?? row.channel}
-                      </td>
-                      <td className="text-xs">{NOTIFY_EVENT[row.event] ?? row.event}</td>
-                      <td>
-                        <span className={`badge ${status.tone}`}>{status.label}</span>
-                      </td>
-                      <td className="num text-xs text-slate-500">{row.attempts}</td>
-                      <td className="max-w-[14rem] truncate text-xs text-slate-500" title={row.lastError ?? undefined}>
-                        {row.lastError ?? "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Section>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        {cards.map((card) => (
+          <Link key={card.label} href={card.href} className="block rounded-2xl">
+            <StatCard
+              className="card-hover h-full"
+              label={card.label}
+              value={card.value}
+              hint={card.hint}
+              tone={card.tone}
+              icon={<Icon name={card.icon} className="size-5" />}
+            />
+          </Link>
+        ))}
       </div>
-    </AppShell>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-3">
+        <section className="card lg:col-span-2">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-slate-900">Perlu ditangani</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Persetujuan akun dan pengembalian yang lewat batas.</p>
+            </div>
+            <span className={`badge ${attentionCount > 0 ? "badge-waiting" : "badge-returned"}`}>
+              {attentionCount > 0 ? `${attentionCount} item` : "Beres"}
+            </span>
+          </div>
+
+          {attentionCount === 0 ? (
+            <div className="px-5 py-8">
+              <div className="flex flex-col items-center gap-2 text-center">
+                <span aria-hidden="true" className="grid size-11 place-items-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-100">
+                  <Icon name="check" className="size-5" />
+                </span>
+                <p className="text-sm font-semibold text-slate-700">Semua sudah beres</p>
+                <p className="max-w-sm text-xs text-slate-500">
+                  Tidak ada pendaftaran yang menunggu atau peminjaman yang terlambat.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              <div className="px-5 py-4">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <Icon name="students" className="size-4 text-amber-600" />
+                    Persetujuan murid
+                    <span className="num rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700 ring-1 ring-inset ring-amber-200">
+                      {pending}
+                    </span>
+                  </h3>
+                  <Link
+                    href="/admin/siswa?status=menunggu"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-800"
+                  >
+                    Lihat semua
+                    <Icon name="chevronRight" className="size-3.5" />
+                  </Link>
+                </div>
+                {pendingStudents.length === 0 ? (
+                  <p className="text-sm text-slate-500">Tidak ada pendaftaran baru.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {pendingStudents.map((student) => (
+                      <li key={student.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-[11px] font-semibold text-brand-700 ring-1 ring-inset ring-slate-200">
+                            {initials(student.name) || "S"}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-slate-900">{student.name}</p>
+                            <p className="truncate text-xs text-slate-500">
+                              {student.kelas ?? "Belum ada kelas"} · {student.email}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="badge badge-waiting hidden sm:inline-flex">Menunggu</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="px-5 py-4">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <Icon name="alert" className="size-4 text-rose-600" />
+                    Keterlambatan
+                    <span className="num rounded-full bg-rose-50 px-2 py-0.5 text-[11px] text-rose-700 ring-1 ring-inset ring-rose-200">
+                      {overdue}
+                    </span>
+                  </h3>
+                  <Link
+                    href="/admin/peminjaman"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-800"
+                  >
+                    Lihat semua
+                    <Icon name="chevronRight" className="size-3.5" />
+                  </Link>
+                </div>
+                {overdueLoans.length === 0 ? (
+                  <p className="text-sm text-slate-500">Tidak ada peminjaman yang terlambat.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {overdueLoans.map((loan) => (
+                      <li
+                        key={loan.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-900">{loan.item.name}</p>
+                          <p className="truncate text-xs text-slate-500">
+                            {loan.user.name}
+                            {loan.user.kelas ? ` · ${loan.user.kelas}` : ""}
+                            {loan.dueDate ? ` · batas ${shortDate(loan.dueDate)}` : ""}
+                          </p>
+                        </div>
+                        <Link href="/admin/peminjaman" className="btn btn-sm">
+                          Tangani
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="card p-5">
+          <h2 className="text-base font-semibold tracking-tight text-slate-900">Aksi cepat</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Pintasan pekerjaan yang sering dilakukan.</p>
+          <div className="mt-4 grid gap-2">
+            {quickActions.map((action) => (
+              <Link
+                key={action.href}
+                href={action.href}
+                className="group flex items-center gap-3 rounded-xl border border-slate-200/80 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:border-brand-200 hover:bg-brand-50/60 hover:text-brand-800"
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-50 text-slate-500 ring-1 ring-inset ring-slate-200/80 transition group-hover:bg-white group-hover:text-brand-700 group-hover:ring-brand-200">
+                  <Icon name={action.icon} className="size-4" />
+                </span>
+                {action.label}
+                <Icon
+                  name="chevronRight"
+                  className="ml-auto size-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500"
+                />
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
   );
 }

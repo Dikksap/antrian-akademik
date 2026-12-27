@@ -2,9 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 const BENEFITS = [
-  "Nomor antrian diambil dari ponsel, kapan saja",
-  "Pemberitahuan lewat WhatsApp atau Telegram",
-  "Estimasi waktu tunggu dan posisi antrian",
+  "Lihat katalog buku dan alat dari ponsel",
+  "Pengingat pengembalian lewat WhatsApp atau Telegram",
+  "Tahu siapa yang meminjam, sampai kapan, dan panjang antrian",
 ];
 
 function BrandMark({ tone = "light" }: { tone?: "light" | "dark" }) {
@@ -19,16 +19,16 @@ function BrandMark({ tone = "light" }: { tone?: "light" | "dark" }) {
         }
       >
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 7h9M4 12h6M4 17h9" />
-          <path d="m17 10.5 3 2.5-3 2.5" />
+          <path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5Z" />
+          <path d="M12 6.5v13" />
         </svg>
       </span>
       <span className="leading-tight">
         <span className={`block text-sm font-semibold ${tone === "dark" ? "text-white" : "text-slate-900"}`}>
-          Antrian Akademik
+          Perpustakaan
         </span>
         <span className={`block text-[10px] font-semibold uppercase tracking-[0.18em] ${tone === "dark" ? "text-white/40" : "text-slate-400"}`}>
-          UMPRI
+          SDN 02 Sukaagung Barat
         </span>
       </span>
     </span>
@@ -50,7 +50,7 @@ export function AuthShell({
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-slate-950 p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 size-[26rem] rounded-full bg-brand-600/30 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-sky-500/20 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-24 size-[26rem] rounded-full bg-amber-400/15 blur-3xl" />
 
         <Link href="/" className="relative">
           <BrandMark tone="dark" />
@@ -58,7 +58,7 @@ export function AuthShell({
 
         <div className="relative max-w-sm">
           <p className="text-3xl font-semibold leading-snug tracking-tight">
-            Layanan akademik yang lebih tertib, tanpa antre fisik.
+            Pinjam buku dan alat dengan tertib, dan ingat mengembalikannya.
           </p>
           <ul className="mt-8 space-y-3">
             {BENEFITS.map((benefit) => (
@@ -72,7 +72,7 @@ export function AuthShell({
           </ul>
         </div>
 
-        <p className="relative text-xs text-white/60">Universitas Muhammadiyah Pringsewu</p>
+        <p className="relative text-xs text-white/60">SDN 02 Sukaagung Barat</p>
       </aside>
 
       <main className="flex min-h-dvh items-center justify-center px-4 py-10 sm:px-8">

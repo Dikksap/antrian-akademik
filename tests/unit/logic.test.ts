@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizePhone } from "../../src/lib/notifications/phone";
 import { sendTelegram, sendWhatsApp } from "../../src/lib/notifications/providers";
 import { renderMessage } from "../../src/lib/notifications/templates";
-import { stats, toCsv } from "../../src/lib/report";
+import { toCsv } from "../../src/lib/report";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -20,10 +20,22 @@ describe("normalizePhone", () => {
 });
 
 describe("pesan", () => {
-  it("memuat nomor dan loket", () => {
-    const text = renderMessage("called", { name: "Ani", code: "A-007", service: "Surat", counter: "Loket 2", ahead: 0 });
-    expect(text).toContain("A-007");
-    expect(text).toContain("Loket 2");
+  const p = { name: "Ani", item: "Proyektor", dueDate: "2026-12-29", position: 2 };
+
+  it("memuat barang, tanggal kembali dalam bahasa Indonesia, dan nama sekolah", () => {
+    const text = renderMessage("due_soon", p);
+    expect(text).toContain("Halo Ani,");
+    expect(text).toContain("Proyektor");
+    expect(text).toContain("Selasa, 29 Desember 2026");
+    expect(text).toContain("Perpustakaan SDN 02 Sukaagung Barat");
+  });
+
+  it("pesan antri menyebut nomor urut", () => {
+    expect(renderMessage("queued", p)).toContain("urutan ke-2");
+  });
+
+  it("pesan pengembalian menyatakan sudah dikembalikan", () => {
+    expect(renderMessage("returned", p)).toContain("sudah dikembalikan");
   });
 });
 
@@ -48,7 +60,6 @@ describe("penyedia", () => {
 });
 
 describe("laporan", () => {
-  it("rerata dan median", () => expect(stats([1, "2", 9, null])).toEqual({ n: 3, mean: 4, median: 2 }));
   it("CSV aman dari formula dan koma", () =>
     expect(toCsv([{ a: "=1+1", b: "x,y" }])).toBe('a,b\r\n\'=1+1,"x,y"'));
 });

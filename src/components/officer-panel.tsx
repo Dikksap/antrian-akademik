@@ -1,124 +1,152 @@
 "use client";
 
-import { callNext, updateTicket } from "@/app/actions";
-import { QueueSkeleton } from "@/components/skeleton";
+import type { ReactNode } from "react";
+import { handOver, receiveBack } from "@/app/actions";
+import { Icon, type IconName } from "@/components/icons";
+import { ListSkeleton } from "@/components/skeleton";
 import { SubmitButton } from "@/components/submit-button";
-import { EmptyState, STATUS_LABEL, StatusBadge, Table } from "@/components/ui";
-import type { OfficerQueue } from "@/lib/queue/tickets";
+import { EmptyState, StatusBadge, Table } from "@/components/ui";
+import type { OfficerBoard, OfficerLoan } from "@/lib/loans/loans";
 import { useLive } from "@/lib/use-live";
 
-export function OfficerPanel({
-  counterId,
-  serviceId,
-  renderedAt,
+function shortDate(day: string) {
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+}
+
+function List({
+  title,
+  empty,
+  rows,
+  last,
+  cell,
+  icon,
+  tone,
+  emptyIcon,
 }: {
-  counterId: number;
-  serviceId: number;
-  renderedAt: string;
+  title: string;
+  empty: string;
+  rows: OfficerLoan[];
+  last: string;
+  cell: (loan: OfficerLoan) => ReactNode;
+  icon: IconName;
+  tone: string;
+  emptyIcon: IconName;
 }) {
-  const { data, failed } = useLive<OfficerQueue>(
-    `/api/queue/officer?loket=${counterId}&layanan=${serviceId}`,
-    renderedAt,
+  return (
+    <section>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className={`grid size-8 place-items-center rounded-lg ring-1 ring-inset ${tone}`}>
+            <Icon name={icon} className="size-4" />
+          </span>
+          <h2 className="text-base font-semibold tracking-tight text-slate-900">{title}</h2>
+          <span className="num badge badge-muted">{rows.length}</span>
+        </div>
+        <span className="hidden items-center gap-1.5 text-xs text-slate-500 sm:inline-flex">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+          Diperbarui otomatis
+        </span>
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState icon={emptyIcon} title={empty} description="Daftar diperbarui otomatis." />
+      ) : (
+        <Table
+          head={
+            <tr>
+              <th>Barang</th>
+              <th>Murid</th>
+              <th>{last}</th>
+            </tr>
+          }
+        >
+          {rows.map((loan) => (
+            <tr key={loan.id} className={loan.overdue ? "bg-rose-50/40" : undefined}>
+              <td>
+                <span className="block font-medium text-slate-900">{loan.item_name}</span>
+                <span className="num text-[11px] text-slate-500">{loan.item_code}</span>
+              </td>
+              <td>
+                <span className="block">{loan.name}</span>
+                <span className="num text-[11px] text-slate-500">
+                  {loan.kelas ?? "—"} · {loan.nisn ?? "tanpa NISN"}
+                </span>
+              </td>
+              <td>{cell(loan)}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </section>
   );
+}
 
-  if (failed) return <p role="alert" className="flash flash-error">Data antrian tidak dapat dimuat.</p>;
-  if (!data) return <QueueSkeleton />;
+export function OfficerPanel({ renderedAt }: { renderedAt: string }) {
+  const { data, failed } = useLive<OfficerBoard>("/api/loans/officer", renderedAt);
 
-  const { current, waiting } = data;
-
-  const hidden = (
-    <>
-      <input type="hidden" name="counter_id" value={counterId || ""} />
-      <input type="hidden" name="service_id" value={serviceId || ""} />
-    </>
-  );
-  const action = (value: string, label: string, className = "btn-alt") => (
-    <form action={updateTicket}>
-      {hidden}
-      <input type="hidden" name="ticket_id" value={current?.id ?? ""} />
-      <input type="hidden" name="action" value={value} />
-      <SubmitButton className={className}>{label}</SubmitButton>
-    </form>
-  );
+  if (failed && !data) return <p role="alert" className="flash flash-error">Data peminjaman tidak dapat dimuat.</p>;
+  if (!data) return <ListSkeleton />;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
-      <section className="card flex flex-col p-6">
-        {current ? (
-          <>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sedang ditangani</p>
-            <p className="num mt-2 text-center text-6xl font-bold tracking-tight text-slate-900">{current.code}</p>
-            <div className="mt-3 text-center">
-              <p className="text-sm font-semibold text-slate-800">{current.name}</p>
-              <p className="num mt-0.5 text-xs text-slate-500">{current.nim ?? "NIM belum diisi"}</p>
-            </div>
-            <div className="mt-4 flex justify-center">
-              <StatusBadge status={current.status} />
-            </div>
-
-            {current.status === "called" && current.callCount >= 3 && (
-              <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-700">
-                Batas pemanggilan 3 kali sudah tercapai.
-              </p>
+    <div className="space-y-8">
+      <List
+        title="Siap diambil"
+        empty="Tidak ada yang menunggu diambil"
+        rows={data.ready}
+        last="Serahkan"
+        icon="package"
+        tone="bg-brand-50 text-brand-700 ring-brand-200"
+        emptyIcon="inbox"
+        cell={(loan) => (
+          <form action={handOver} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="loan_id" value={loan.id} />
+            <input
+              type="date"
+              name="due_date"
+              aria-label="Tanggal kembali"
+              title={`Kosong = ${loan.loan_days} hari`}
+              className="!w-40 !py-1.5 text-xs"
+            />
+            <SubmitButton className="btn btn-sm">Serahkan</SubmitButton>
+            <span className="text-[11px] text-slate-500">Kosong = {loan.loan_days} hari</span>
+          </form>
+        )}
+      />
+      <List
+        title="Sedang dipinjam"
+        empty="Semua barang sudah kembali"
+        rows={data.borrowed}
+        last="Pengembalian"
+        icon="loans"
+        tone="bg-sky-50 text-sky-700 ring-sky-200"
+        emptyIcon="check"
+        cell={(loan) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {loan.due_date && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                <Icon name="calendar" className="size-3.5 text-slate-400" />
+                {shortDate(loan.due_date)}
+              </span>
             )}
-
-            <div className="mt-6 flex flex-wrap justify-center gap-2">
-              {current.status === "called" && action("start", "Mulai layani", "btn")}
-              {current.status === "called" && current.callCount < 3 && action("recall", "Panggil ulang")}
-              {current.status === "called" && action("skip", "Lewati", "btn-danger")}
-              {current.status === "serving" && action("finish", "Selesaikan", "btn")}
-            </div>
-          </>
-        ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
-            <span aria-hidden="true" className="grid size-11 place-items-center rounded-full bg-slate-100 text-slate-400">
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 7h9M4 12h6M4 17h9" />
-                <path d="m17 10.5 3 2.5-3 2.5" />
-              </svg>
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-slate-800">Loket kosong</p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                {waiting.length} antrian menunggu pada layanan ini.
-              </p>
-            </div>
-            <form action={callNext} className="mt-2">
-              {hidden}
-              <SubmitButton className="btn">Panggil berikutnya</SubmitButton>
+            {loan.overdue && <StatusBadge status="late" />}
+            <form action={receiveBack}>
+              <input type="hidden" name="loan_id" value={loan.id} />
+              <SubmitButton className="btn-alt btn-sm">Terima kembali</SubmitButton>
             </form>
           </div>
         )}
-      </section>
-
-      <section className="card p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">Daftar tunggu</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Urutan pemanggilan sesuai nomor (FIFO).</p>
-          </div>
-          <span className="badge badge-waiting">{waiting.length} antrian</span>
-        </div>
-
-        {waiting.length === 0 ? (
-          <EmptyState title="Belum ada antrian menunggu" description="Antrian baru akan muncul otomatis di sini." />
-        ) : (
-          <Table head={<tr><th>#</th><th>Nomor</th><th>Nama</th><th>NIM</th></tr>}>
-            {waiting.map((ticket, index) => (
-              <tr key={ticket.id}>
-                <td className="num w-10 text-xs text-slate-500">{index + 1}</td>
-                <td className="num font-semibold text-slate-900">{ticket.code}</td>
-                <td>{ticket.name}</td>
-                <td className="num text-xs text-slate-500">{ticket.nim ?? "—"}</td>
-              </tr>
-            ))}
-          </Table>
-        )}
-
-        <p className="mt-3 text-[11px] text-slate-500">
-          {STATUS_LABEL.called}: nomor sudah dipanggil dan menunggu di loket.
-        </p>
-      </section>
+      />
+      <List
+        title="Antri"
+        empty="Tidak ada antrian"
+        rows={data.waiting}
+        last="Status"
+        icon="clock"
+        tone="bg-slate-100 text-slate-600 ring-slate-200"
+        emptyIcon="inbox"
+        cell={() => <StatusBadge status="waiting" />}
+      />
     </div>
   );
 }

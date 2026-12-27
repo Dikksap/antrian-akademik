@@ -1,19 +1,9 @@
 export type ReportRow = {
-  service_date: string; code: string; service_name: string; status: string;
-  created_at: string; called_at: string | null; started_at: string | null; finished_at: string | null;
-  wait_minutes: number | null; service_minutes: number | null;
+  requested_date: string; item_code: string; item_name: string; category: string;
+  borrower: string; nisn: string | null; kelas: string | null; status: string;
+  borrowed_date: string | null; due_date: string | null; returned_date: string | null;
+  days_late: number | null;
 };
-
-export function stats(values: (number | string | null)[]) {
-  const v = values.filter((x) => x !== null).map(Number).sort((a, b) => a - b);
-  if (!v.length) return { n: 0, mean: null, median: null };
-  const mid = Math.floor(v.length / 2);
-  return {
-    n: v.length,
-    mean: v.reduce((a, b) => a + b, 0) / v.length,
-    median: v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2,
-  };
-}
 
 export function toCsv(rows: Record<string, unknown>[]): string {
   if (!rows.length) return "";

@@ -23,11 +23,12 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
-      nim: { type: "string", required: false },
+      nisn: { type: "string", required: false },
+      kelas: { type: "string", required: false },
       phone: { type: "string", required: false },
       notifyWhatsapp: { type: "boolean", required: false, defaultValue: false },
       // Peran TIDAK pernah dibaca dari isian pendaftaran.
-      role: { type: "string", required: false, defaultValue: "mahasiswa", input: false },
+      role: { type: "string", required: false, defaultValue: "siswa", input: false },
     },
   },
   plugins: [nextCookies()], // harus terakhir: menulis cookie sesi dari server action
@@ -41,7 +42,7 @@ export async function getSession() {
   const profile = await db.user.findUnique({
     where: { id: session.user.id },
     select: {
-      id: true, name: true, nim: true, role: true, phone: true,
+      id: true, name: true, nisn: true, kelas: true, role: true, phone: true, approved: true,
       telegramChatId: true, notifyWhatsapp: true, notifyTelegram: true,
     },
   });
@@ -53,6 +54,7 @@ export type Profile = NonNullable<Awaited<ReturnType<typeof getSession>>["profil
 export async function requireRole(...roles: Role[]) {
   const { profile } = await getSession();
   if (!profile) redirect("/login");
+  if (profile.role === "siswa" && !profile.approved) redirect("/menunggu");
   if (roles.length && !roles.includes(profile.role)) redirect("/dashboard");
   return { profile };
 }
