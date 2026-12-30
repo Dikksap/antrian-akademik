@@ -114,7 +114,7 @@ export async function saveSettings(form: FormData) {
 
 export async function connectTelegram() {
   const { profile } = await requireRole("siswa");
-  const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
+  const bot = process.env.TELEGRAM_BOT_USERNAME;
   if (!bot) back("/pengaturan", "error", "Bot Telegram belum dikonfigurasi");
   let token = "";
   const error = await attempt(async () => {

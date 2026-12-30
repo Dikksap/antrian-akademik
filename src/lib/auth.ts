@@ -10,7 +10,7 @@ import type { Role } from "../generated/prisma/client";
 import { db } from "./db";
 
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL,
+  baseURL: process.env.BETTER_AUTH_URL || process.env.APP_URL,
   database: prismaAdapter(db, { provider: "postgresql", transaction: true }),
   emailAndPassword: {
     enabled: true,

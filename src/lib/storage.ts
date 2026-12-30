@@ -5,7 +5,7 @@ import { AppError } from "./loans/common";
 const BUCKET = "barang";
 
 async function call(path: string, init: RequestInit = {}) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
   const failed = new AppError("Penyimpanan foto gagal. Periksa pengaturan Supabase");
   if (!url || !key) throw failed;

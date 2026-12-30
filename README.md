@@ -52,14 +52,14 @@ Ubah `prisma/schema.prisma`, lalu `npx prisma migrate dev --name nama-perubahan`
 pengembangan (bukan produksi). Indeks unik parsial dan batasan `CHECK` ditulis manual di migrasi awal.
 
 ## Foto barang
-Foto disimpan di Supabase Storage. Buat bucket bernama `barang`, lalu isi `NEXT_PUBLIC_SUPABASE_URL`
+Foto disimpan di Supabase Storage. Buat bucket bernama `barang`, lalu isi `SUPABASE_URL`
 dan `SUPABASE_SECRET_KEY` (juga di Environment Variables Vercel). Setelah memperbarui kode, jalankan
 `npm run db:migrate`.
 
 ## Deploy ke Vercel
 1. Unggah folder ini ke repositori GitHub, lalu impor di Vercel.
 2. Isi semua variabel dari `.env.example` di Settings > Environment Variables.
-   `NEXT_PUBLIC_APP_URL` dan `BETTER_AUTH_URL` = alamat produksi.
+   `APP_URL` dan `BETTER_AUTH_URL` = alamat produksi.
 3. Jalankan migrasi ke database produksi dari komputer Anda: `npm run db:migrate && npm run db:seed`.
 4. **Telegram:** isi `.env.local` dengan token, webhook secret, dan URL produksi, lalu
    `npm run telegram:webhook`.
