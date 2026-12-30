@@ -72,7 +72,7 @@ export default function Home() {
               </span>
 
               <h1 className="mt-5 max-w-xl text-4xl font-bold leading-[1.1] tracking-tight text-slate-900 sm:text-5xl">
-                Pinjam buku dan alat, tanpa lupa mengembalikan.
+                Pinjam buku dan alat.
               </h1>
 
               <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600">
